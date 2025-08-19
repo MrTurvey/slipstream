@@ -1,3 +1,6 @@
+// Load environment variables from .env file
+require('dotenv').config();
+
 const express = require('express');
 const multer = require('multer');
 const basicAuth = require('express-basic-auth');
@@ -12,7 +15,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const UPLOAD_DIR = path.resolve(__dirname, 'uploads');
 const MAX_FILE_SIZE = parseInt(process.env.MAX_FILE_SIZE) || 100 * 1024 * 1024;
-const ALLOWED_FILE_TYPES = /\.(jpg|jpeg|png|gif|pdf|txt|doc|docx|zip|rar|7z)$/i;
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(64).toString('hex');
 
 // Ensure directories exist with secure permissions
@@ -99,11 +101,6 @@ const storage = multer.diskStorage({
     },
     filename: function (req, file, cb) {
         const ext = path.extname(file.originalname).toLowerCase();
-        
-        if (!ALLOWED_FILE_TYPES.test(ext)) {
-            return cb(new Error('File type not allowed'));
-        }
-        
         const timestamp = Date.now();
         const safeName = validateFileName(path.basename(file.originalname, ext));
         const filename = `${safeName}_${timestamp}${ext}`;
@@ -117,12 +114,6 @@ const upload = multer({
     limits: {
         fileSize: MAX_FILE_SIZE,
         files: 1
-    },
-    fileFilter: (req, file, cb) => {
-        if (!ALLOWED_FILE_TYPES.test(path.extname(file.originalname).toLowerCase())) {
-            return cb(new Error('File type not allowed'));
-        }
-        cb(null, true);
     }
 });
 

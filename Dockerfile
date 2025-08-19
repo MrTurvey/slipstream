@@ -1,29 +1,30 @@
 # Use official Node.js LTS image
 FROM node:18-alpine
 
+# Install cloudflared
+RUN apk add --no-cache curl && \
+    curl -L --output /usr/local/bin/cloudflared https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 && \
+    chmod +x /usr/local/bin/cloudflared
+
 # Create app user for security
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S slipstream -u 1001
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S slipstream -u 1001 -G nodejs
 
 # Set working directory
 WORKDIR /app
 
-# Copy package files
+# Copy package files and install dependencies
 COPY package*.json ./
-
-# Install dependencies
 RUN npm ci --only=production && npm cache clean --force
 
 # Copy application files
 COPY . .
+RUN chown -R slipstream:nodejs /app
 
 # Create uploads directory with correct permissions
 RUN mkdir -p uploads/pasted uploads/bin && \
     chown -R slipstream:nodejs uploads && \
     chmod 755 uploads
-
-# Remove unnecessary files
-RUN rm -rf .env.example SECURITY.md
 
 # Switch to non-root user
 USER slipstream
@@ -36,4 +37,4 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
     CMD node -e "require('http').get('http://localhost:3000', (res) => process.exit(res.statusCode === 401 ? 0 : 1))"
 
 # Start application
-CMD ["node", "start-production.js"]
+CMD ["node", "server.js"]
