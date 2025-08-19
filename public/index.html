@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-Content-Type-Options" content="nosniff">
+    <meta http-equiv="X-Frame-Options" content="DENY">
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block">
+    <meta name="referrer" content="no-referrer">
+    <title>Slipstream</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Slipstream</h1>
+        </header>
+
+        <div class="main-content">
+            <!-- File Transfer Section -->
+            <div class="file-section">
+                <div class="upload-area">
+                    <h2>Upload Files</h2>
+                    <div class="upload-zone" id="uploadZone">
+                        <div class="upload-text">
+                            <p>Drag & drop any files here or click to select</p>
+                            <input type="file" id="fileInput" multiple hidden>
+                        </div>
+                    </div>
+
+                    <div id="uploadProgress" class="progress-container" style="display: none;">
+                        <div class="progress-bar">
+                            <div id="progressFill" class="progress-fill"></div>
+                        </div>
+                        <div id="progressText">0%</div>
+                    </div>
+                </div>
+
+                <div class="file-browser">
+                    <div class="browser-header">
+                        <h2>File Browser</h2>
+                        <div class="browser-controls">
+                            <span id="currentPath">/</span>
+                            <input type="text" id="newFolderName" placeholder="New folder">
+                            <button id="createFolderBtn">Create</button>
+                            <button id="upButton">↑ Up</button>
+                            <button id="refreshButton">🔄</button>
+                        </div>
+                    </div>
+                    <div id="fileList" class="file-list"></div>
+                </div>
+            </div>
+
+            <!-- Paste Area Section -->
+            <div class="paste-section">
+                <div class="paste-area">
+                    <h2>Paste Content</h2>
+                    <div class="paste-zone" id="pasteZone">
+                        <textarea id="textPaste" placeholder="Paste text content here or press Ctrl+V to paste images from clipboard..."></textarea>
+                        <div class="paste-buttons">
+                            <button id="saveTextBtn">Save Text</button>
+                            <button id="clearTextBtn">Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pasted-content">
+                    <h2 class="collapsible-header" id="pasteHistoryHeader">
+                        <span>📋 Paste History</span>
+                        <span class="collapse-arrow collapsed">▼</span>
+                    </h2>
+                    <div id="pastedList" class="file-list collapsible-content collapsed"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- File Viewer Modal -->
+        <div id="fileViewerModal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3 id="viewerFileName">File Viewer</h3>
+                    <span class="modal-close" id="closeViewer">×</span>
+                </div>
+                <div class="modal-body">
+                    <div id="fileViewerContent"></div>
+                </div>
+                <div class="modal-footer">
+                    <button id="downloadFromViewer" class="download-btn">Download File</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Move Dialog Modal -->
+        <div id="moveModal" class="modal">
+            <div class="modal-content move-modal">
+                <div class="modal-header">
+                    <h3 id="moveFileName">Move Item</h3>
+                    <span class="modal-close" id="closeMoveDialog">×</span>
+                </div>
+                <div class="modal-body">
+                    <div class="move-dialog">
+                        <p id="moveItemDescription">Select destination folder:</p>
+                        <div class="folder-tree" id="folderTree"></div>
+                        <div class="new-folder-section">
+                            <input type="text" id="newMoveFolder" placeholder="Or create new folder">
+                            <button id="createMoveFolder">Create & Move</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="cancelMove" class="cancel-btn">Cancel</button>
+                    <button id="confirmMove" class="confirm-btn">Move Here</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>

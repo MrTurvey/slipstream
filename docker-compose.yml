@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  slipstream:
+    build: .
+    container_name: slipstream-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - AUTH_USER=admin
+      - AUTH_PASS=${AUTH_PASS:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - MAX_FILE_SIZE=104857600
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid,size=100m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETGID
+      - SETUID
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000', (res) => process.exit(res.statusCode === 401 ? 0 : 1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - slipstream-network
+
+networks:
+  slipstream-network:
+    driver: bridge
