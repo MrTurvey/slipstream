@@ -19,12 +19,11 @@ RUN npm ci --only=production && npm cache clean --force
 
 # Copy application files
 COPY . .
-RUN chown -R slipstream:nodejs /app
 
-# Create uploads directory with correct permissions
+# Create uploads directory with correct permissions and ownership
 RUN mkdir -p uploads/pasted uploads/bin && \
-    chown -R slipstream:nodejs uploads && \
-    chmod 755 uploads
+    chown -R slipstream:nodejs /app && \
+    chmod -R 755 uploads
 
 # Switch to non-root user
 USER slipstream
