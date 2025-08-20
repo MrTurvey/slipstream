@@ -27,17 +27,9 @@ fs.ensureDirSync(uploadsDir);
 fs.ensureDirSync(pastedDir);
 fs.ensureDirSync(binDir);
 
-// Security middleware
+// Security middleware (CSP disabled for flexibility in security testing environments)
 app.use(helmet({
-    contentSecurityPolicy: {
-        directives: {
-            defaultSrc: ["'self'"],
-            styleSrc: ["'self'", "'unsafe-inline'"],
-            scriptSrc: ["'self'"],
-            imgSrc: ["'self'", "data:"],
-            connectSrc: ["'self'"]
-        }
-    },
+    contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false
 }));
 
