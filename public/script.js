@@ -187,6 +187,7 @@ class SecurityFileTransfer {
         const fileName = document.createElement('div');
         fileName.className = 'file-name';
         fileName.textContent = item.name;
+        fileName.title = item.name; // Show full name on hover
 
         if (item.isDirectory) {
             fileName.addEventListener('click', () => {
@@ -367,6 +368,7 @@ class SecurityFileTransfer {
         const fileName = document.createElement('div');
         fileName.className = 'file-name';
         fileName.textContent = item.name;
+        fileName.title = item.name; // Show full name on hover
 
         const fileMeta = document.createElement('div');
         fileMeta.className = 'file-meta';

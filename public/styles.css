@@ -195,6 +195,8 @@ header h1 {
     align-items: center;
     gap: 10px;
     flex: 1;
+    min-width: 0; /* Allow flex item to shrink below content size */
+    overflow: hidden;
 }
 
 .file-icon {
@@ -205,11 +207,17 @@ header h1 {
 .file-details {
     display: flex;
     flex-direction: column;
+    min-width: 0; /* Allow flex item to shrink */
+    overflow: hidden;
 }
 
 .file-name {
     font-weight: bold;
     cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 300px; /* Limit filename width */
 }
 
 .file-name:hover {
@@ -616,7 +624,12 @@ header h1 {
         gap: 10px;
     }
     
+    .file-name {
+        max-width: 250px; /* Smaller max width on mobile */
+    }
+    
     .file-actions {
         align-self: flex-end;
+        flex-wrap: wrap;
     }
 }

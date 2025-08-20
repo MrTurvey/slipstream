@@ -66,10 +66,24 @@ app.use(basicAuth({
     realm: 'Slipstream'
 }));
 
-// Serve static files after authentication
+// Disable caching on all responses
+app.use((req, res, next) => {
+    res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+    next();
+});
+
+// Serve static files after authentication (no caching)
 app.use(express.static('public', {
-    maxAge: '1d',
-    etag: false
+    maxAge: 0,
+    etag: false,
+    lastModified: false,
+    setHeaders: (res, path, stat) => {
+        res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+        res.set('Pragma', 'no-cache');
+        res.set('Expires', '0');
+    }
 }));
 
 // Secure file upload configuration
