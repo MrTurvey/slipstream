@@ -9,9 +9,9 @@ A web application for data exfiltration in secure internet enabled environments.
 - **🗂️ File Management**: Upload, download, move, organize files and folders
 - **📋 Clipboard Support**: Paste text and images directly from clipboard
 
-## 🚀 Quick Start
+## 🚀 Local Install and Setup
 
-### Option 1: Native Node.js
+### Native Node.js
 
 ```bash
 # Clone the repository
@@ -31,44 +31,9 @@ chmod +x start.sh
 # Windows
 start.bat
 ```
+### 🛠️ Configuration
 
-### Option 2: Docker
-
-```bash
-# Clone and build
-git clone https://github.com/MrTurvey/slipstream.git
-cd slipstream
-
-# Build container
-docker build -t slipstream .
-
-# Run with environment variables
-docker run -d \
-  -p 3000:3000 \
-  -e AUTH_PASS=your_secure_password \
-  -e SESSION_SECRET=your_random_secret \
-  -v $(pwd)/uploads:/app/uploads \
-  --name slipstream \
-  slipstream
-```
-
-### Option 3: Docker with Cloudflare Tunnel
-
-```bash
-# Run with Cloudflare Tunnel token
-docker run -d \
-  -p 3000:3000 \
-  -e AUTH_PASS=your_secure_password \
-  -e SESSION_SECRET=your_random_secret \
-  -e CLOUDFLARE_TUNNEL_TOKEN=your_tunnel_token \
-  -v $(pwd)/uploads:/app/uploads \
-  --name slipstream \
-  slipstream
-```
-
-## 🛠️ Configuration
-
-### Environment Variables (.env file)
+#### Environment Variables (.env file)
 
 ```bash
 # Security Configuration
@@ -94,52 +59,70 @@ SSL_CERT=                        # Path to SSL certificate
 
 **Important**: Docker environment variables take precedence over .env file values.
 
-## 🌐 Cloudflare Tunnel Setup [when not using Docker]
+## 🚀 Docker Install and Setup
 
-1. **Install cloudflared** (for native deployment):
-   - Linux: `curl -L --output cloudflared.deb https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb && sudo dpkg -i cloudflared.deb`
-   - macOS: `brew install cloudflared`
-   - Windows: Download from [Cloudflare releases](https://github.com/cloudflare/cloudflared/releases)
 
-2. **Create tunnel**:
-   ```bash
-   cloudflared tunnel login
-   cloudflared tunnel create slipstream
-   ```
+### Option 1: Docker - No Cloudflared
 
-3. **Get tunnel token**:
-   ```bash
-   cloudflared tunnel token slipstream
-   ```
+```bash
+# Clone and build
+git clone https://github.com/MrTurvey/slipstream.git
+cd slipstream
 
-4. **Add token to .env**:
-   ```bash
-   CLOUDFLARE_TUNNEL_TOKEN=your_token_here
-   ```
+# Build container
+docker build -t slipstream .
+
+# Run with environment variables
+docker run -d \
+  -p 3000:3000 \
+  -e AUTH_PASS=your_secure_password \
+  -e SESSION_SECRET=your_random_secret \
+  -v $(pwd)/uploads:/app/uploads \
+  --name slipstream \
+  slipstream
+```
+
+### Option 2: Docker with Cloudflared
+
+```bash
+# Run with Cloudflare Tunnel token
+docker run -d \
+  -p 3000:3000 \
+  -e AUTH_PASS=your_secure_password \
+  -e SESSION_SECRET=your_random_secret \
+  -e CLOUDFLARE_TUNNEL_TOKEN=your_tunnel_token \
+  -v $(pwd)/uploads:/app/uploads \
+  --name slipstream \
+  slipstream
+```
+
+## 🌐 Cloudflare Tunnel Setup
+
+1. **Setup cloudflared Account**:
+   - Go to https://one.dash.cloudflare.com and setup a team name
+   - Networks > Tunnels > Create a Tunnel
+   - Select Cloudflared
+   - Enter a tunnel name, click next, note Cloudflared token "eyJhIjo...."
+   - Set public hostname (reqires a domain to be active in your Cloudflare account)
+      - Service Type = HTTP
+      - URL = Docker IP:3000
+
+2. **Add token to .env file or use as part of the docker commands**:
 
 5. **Start application** - tunnel will start automatically
+6. **Browse** to your domain as configured in Cloudflare 
 
-## 📊 Docker Management
+## 📊 Misc Docker Management
 
 ```bash
 # Build image
 docker build -t slipstream .
-
-# Run container
-docker run -d --name slipstream -p 3000:3000 -e AUTH_PASS=password slipstream
 
 # View logs
 docker logs slipstream
 
 # Stop container
 docker stop slipstream
-
-# Update container
-docker stop slipstream
-docker rm slipstream
-git pull
-docker build -t slipstream .
-docker run -d --name slipstream -p 3000:3000 -e AUTH_PASS=password slipstream
 ```
 
 ## 🚨 Troubleshooting
