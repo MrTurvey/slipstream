@@ -62,18 +62,21 @@ if (!PASSWORD) {
     process.exit(1);
 }
 
-app.use(basicAuth({
-    users: { [USERNAME]: PASSWORD },
-    challenge: true,
-    realm: 'Slipstream'
+// Serve static files before authentication (for CSS/JS)
+app.use(express.static('public', {
+    maxAge: '1d',
+    etag: false
 }));
 
 // Middleware with security limits
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-app.use(express.static('public', {
-    maxAge: '1d',
-    etag: false
+
+// Authentication middleware (applied after static files)
+app.use(basicAuth({
+    users: { [USERNAME]: PASSWORD },
+    challenge: true,
+    realm: 'Slipstream'
 }));
 
 // Secure file upload configuration
