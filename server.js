@@ -26,6 +26,12 @@ fs.ensureDirSync(uploadsDir);
 fs.ensureDirSync(pastedDir);
 fs.ensureDirSync(binDir);
 
+// Serve static files FIRST (before any security middleware)
+app.use(express.static('public', {
+    maxAge: '1d',
+    etag: false
+}));
+
 // Security middleware
 app.use(helmet({
     contentSecurityPolicy: {
@@ -61,12 +67,6 @@ if (!PASSWORD) {
     console.error('SECURITY WARNING: No AUTH_PASS environment variable set!');
     process.exit(1);
 }
-
-// Serve static files before authentication (for CSS/JS)
-app.use(express.static('public', {
-    maxAge: '1d',
-    etag: false
-}));
 
 // Middleware with security limits
 app.use(express.json({ limit: '10mb' }));
