@@ -10,6 +10,7 @@ const https = require('https');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const crypto = require('crypto');
+const { spawn } = require('child_process');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -25,12 +26,6 @@ const binDir = path.join(UPLOAD_DIR, 'bin');
 fs.ensureDirSync(uploadsDir);
 fs.ensureDirSync(pastedDir);
 fs.ensureDirSync(binDir);
-
-// Serve static files FIRST (before any security middleware)
-app.use(express.static('public', {
-    maxAge: '1d',
-    etag: false
-}));
 
 // Security middleware
 app.use(helmet({
@@ -72,11 +67,17 @@ if (!PASSWORD) {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Authentication middleware (applied after static files)
+// Authentication middleware
 app.use(basicAuth({
     users: { [USERNAME]: PASSWORD },
     challenge: true,
     realm: 'Slipstream'
+}));
+
+// Serve static files after authentication
+app.use(express.static('public', {
+    maxAge: '1d',
+    etag: false
 }));
 
 // Secure file upload configuration
@@ -330,6 +331,45 @@ app.get('/pasted', (req, res) => {
 const server = app.listen(PORT, () => {
     console.log(`Slipstream server running on port ${PORT}`);
     console.log('Authentication required for access');
+    
+    // Start Cloudflare tunnel if token is provided
+    if (process.env.CLOUDFLARE_TUNNEL_TOKEN) {
+        console.log('Starting Cloudflare tunnel...');
+        const tunnelProcess = spawn('cloudflared', [
+            'tunnel',
+            '--url', `http://localhost:${PORT}`,
+            'run',
+            '--token', process.env.CLOUDFLARE_TUNNEL_TOKEN
+        ], {
+            stdio: 'pipe'
+        });
+        
+        tunnelProcess.stdout.on('data', (data) => {
+            console.log(`Tunnel: ${data}`);
+        });
+        
+        tunnelProcess.stderr.on('data', (data) => {
+            console.log(`Tunnel: ${data}`);
+        });
+        
+        tunnelProcess.on('close', (code) => {
+            console.log(`Cloudflare tunnel exited with code ${code}`);
+        });
+        
+        // Graceful shutdown
+        process.on('SIGTERM', () => {
+            console.log('Stopping Cloudflare tunnel...');
+            tunnelProcess.kill('SIGTERM');
+            server.close();
+        });
+        
+        process.on('SIGINT', () => {
+            console.log('Stopping Cloudflare tunnel...');
+            tunnelProcess.kill('SIGTERM');
+            server.close();
+            process.exit(0);
+        });
+    }
 });
 
 // HTTPS support
