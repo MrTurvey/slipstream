@@ -11,6 +11,7 @@ const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const archiver = require('archiver');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -33,25 +34,15 @@ app.use(helmet({
     crossOriginEmbedderPolicy: false
 }));
 
-// Rate limiting
-const limiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100,
-    message: 'Too many requests from this IP'
-});
-app.use(limiter);
-
-const uploadLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 10,
-    message: 'Too many upload attempts'
-});
+// Rate limiting removed for better performance
 
 // Authentication with secure credentials
 const USERNAME = process.env.AUTH_USER || 'admin';
 const PASSWORD = process.env.AUTH_PASS;
-if (!PASSWORD) {
-    console.error('SECURITY WARNING: No AUTH_PASS environment variable set!');
+const DISABLE_AUTH = process.env.DISABLE_AUTH === 'true';
+
+if (!DISABLE_AUTH && !PASSWORD) {
+    console.error('SECURITY WARNING: No AUTH_PASS environment variable set and authentication is enabled!');
     process.exit(1);
 }
 
@@ -59,12 +50,16 @@ if (!PASSWORD) {
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Authentication middleware
-app.use(basicAuth({
-    users: { [USERNAME]: PASSWORD },
-    challenge: true,
-    realm: 'Slipstream'
-}));
+// Authentication middleware (optional)
+if (!DISABLE_AUTH) {
+    app.use(basicAuth({
+        users: { [USERNAME]: PASSWORD },
+        challenge: true,
+        realm: 'Slipstream'
+    }));
+} else {
+    // Authentication disabled - will show detailed warning in server startup
+}
 
 // Disable caching on all responses
 app.use((req, res, next) => {
@@ -111,11 +106,43 @@ const storage = multer.diskStorage({
     },
     filename: function (req, file, cb) {
         const ext = path.extname(file.originalname).toLowerCase();
-        const timestamp = Date.now();
         const safeName = validateFileName(path.basename(file.originalname, ext));
-        const filename = `${safeName}_${timestamp}${ext}`;
+        const originalFilename = `${safeName}${ext}`;
         
-        cb(null, filename);
+        // Get upload path to check for duplicates
+        const folderPath = sanitizePath(req.body.folder || '');
+        const uploadPath = path.join(uploadsDir, folderPath);
+        
+        // Ensure upload directory exists before checking for duplicates
+        try {
+            fs.ensureDirSync(uploadPath);
+            
+            const fullFilePath = path.join(uploadPath, originalFilename);
+            
+            // Check if file already exists
+            if (fs.existsSync(fullFilePath)) {
+                // File exists, add timestamp
+                const timestamp = Date.now();
+                const filename = `${safeName}_${timestamp}${ext}`;
+                
+                // Store duplicate info in request for later use
+                req.isDuplicate = true;
+                req.originalFileName = originalFilename;
+                
+                cb(null, filename);
+            } else {
+                // File doesn't exist, use original name
+                req.isDuplicate = false;
+                cb(null, originalFilename);
+            }
+        } catch (error) {
+            // If there's an error with directory creation or file checking,
+            // fallback to timestamp to ensure upload doesn't fail
+            const timestamp = Date.now();
+            const filename = `${safeName}_${timestamp}${ext}`;
+            req.isDuplicate = false;
+            cb(null, filename);
+        }
     }
 });
 
@@ -132,18 +159,26 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
-// File upload with rate limiting
-app.post('/upload', uploadLimiter, upload.single('file'), (req, res) => {
+// File upload
+app.post('/upload', upload.single('file'), (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'No file uploaded' });
     }
     
-    res.json({ 
+    const response = {
         message: 'File uploaded successfully',
         filename: req.file.filename,
         path: req.file.path,
-        size: req.file.size
-    });
+        size: req.file.size,
+        isDuplicate: req.isDuplicate || false
+    };
+    
+    if (req.isDuplicate) {
+        response.message = 'File uploaded with timestamp (duplicate detected)';
+        response.originalFileName = req.originalFileName;
+    }
+    
+    res.json(response);
 });
 
 // Create folder with path validation
@@ -180,17 +215,22 @@ app.get('/files', (req, res) => {
     }
     
     try {
-        const items = fs.readdirSync(fullPath).map(item => {
-            const itemPath = path.join(fullPath, item);
-            const stats = fs.statSync(itemPath);
-            return {
-                name: item,
-                isDirectory: stats.isDirectory(),
-                size: stats.size,
-                modified: stats.mtime,
-                path: path.join(currentPath, item)
-            };
-        });
+        const items = fs.readdirSync(fullPath)
+            .filter(item => {
+                // Filter out hidden files and .gitkeep files
+                return !item.startsWith('.git') && item !== '.gitkeep';
+            })
+            .map(item => {
+                const itemPath = path.join(fullPath, item);
+                const stats = fs.statSync(itemPath);
+                return {
+                    name: item,
+                    isDirectory: stats.isDirectory(),
+                    size: stats.size,
+                    modified: stats.mtime,
+                    path: path.join(currentPath, item)
+                };
+            });
         
         res.json({ items, currentPath });
     } catch (error) {
@@ -224,7 +264,12 @@ app.delete('/delete/*', (req, res) => {
     }
     const itemName = path.basename(itemPath);
     const timestamp = Date.now();
-    const binPath = path.join(binDir, `${itemName}_${timestamp}`);
+    
+    // Insert timestamp before file extension
+    const ext = path.extname(itemName);
+    const nameWithoutExt = path.basename(itemName, ext);
+    const binFileName = ext ? `${nameWithoutExt}_${timestamp}${ext}` : `${itemName}_${timestamp}`;
+    const binPath = path.join(binDir, binFileName);
     
     try {
         fs.moveSync(itemPath, binPath);
@@ -316,16 +361,18 @@ app.post('/paste', (req, res) => {
 // List pasted content
 app.get('/pasted', (req, res) => {
     try {
-        const items = fs.readdirSync(pastedDir).map(item => {
-            const itemPath = path.join(pastedDir, item);
-            const stats = fs.statSync(itemPath);
-            return {
-                name: item,
-                size: stats.size,
-                modified: stats.mtime,
-                path: path.join('pasted', item)
-            };
-        });
+        const items = fs.readdirSync(pastedDir)
+            .filter(item => item !== '.gitkeep') // Filter out .gitkeep files
+            .map(item => {
+                const itemPath = path.join(pastedDir, item);
+                const stats = fs.statSync(itemPath);
+                return {
+                    name: item,
+                    size: stats.size,
+                    modified: stats.mtime,
+                    path: path.join('pasted', item)
+                };
+            });
         
         res.json({ items });
     } catch (error) {
@@ -333,48 +380,259 @@ app.get('/pasted', (req, res) => {
     }
 });
 
+// Bulk download as zip
+app.post('/bulk-download', (req, res) => {
+    const { files } = req.body;
+    
+    if (!files || !Array.isArray(files) || files.length === 0) {
+        return res.status(400).json({ error: 'No files specified' });
+    }
+    
+    // Validate all file paths
+    const validFiles = [];
+    for (const filePath of files) {
+        const sanitizedPath = sanitizePath(filePath);
+        const fullPath = path.join(uploadsDir, sanitizedPath);
+        
+        if (!fullPath.startsWith(uploadsDir) || !fs.existsSync(fullPath)) {
+            continue; // Skip invalid or non-existent files
+        }
+        
+        validFiles.push({
+            sanitizedPath,
+            fullPath,
+            name: path.basename(fullPath)
+        });
+    }
+    
+    if (validFiles.length === 0) {
+        return res.status(400).json({ error: 'No valid files found' });
+    }
+    
+    const timestamp = Date.now();
+    const zipName = `slipstream_files_${timestamp}.zip`;
+    
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${zipName}"`);
+    
+    const archive = archiver('zip', {
+        zlib: { level: 9 } // Maximum compression
+    });
+    
+    archive.on('error', (err) => {
+        res.status(500).json({ error: 'Failed to create zip file' });
+    });
+    
+    archive.pipe(res);
+    
+    // Add files to archive
+    validFiles.forEach(fileInfo => {
+        if (fs.statSync(fileInfo.fullPath).isDirectory()) {
+            archive.directory(fileInfo.fullPath, fileInfo.name);
+        } else {
+            archive.file(fileInfo.fullPath, { name: fileInfo.name });
+        }
+    });
+    
+    archive.finalize();
+});
+
+// Bulk move operation
+app.post('/bulk-move', (req, res) => {
+    try {
+        const { files, destinationPath } = req.body;
+        
+        if (!files || !Array.isArray(files) || files.length === 0) {
+            return res.status(400).json({ error: 'No files specified' });
+        }
+        
+        if (typeof destinationPath !== 'string') {
+            return res.status(400).json({ error: 'Valid destination path required' });
+        }
+        
+        const safeDestPath = sanitizePath(destinationPath);
+        const fullDestinationPath = path.join(uploadsDir, safeDestPath);
+        
+        if (!fullDestinationPath.startsWith(uploadsDir)) {
+            return res.status(400).json({ error: 'Invalid destination path' });
+        }
+        
+        // Ensure destination directory exists
+        fs.ensureDirSync(fullDestinationPath);
+        
+        const results = [];
+        let successCount = 0;
+        let errorCount = 0;
+        
+        for (const filePath of files) {
+            try {
+                const safeSourcePath = sanitizePath(filePath);
+                const fullSourcePath = path.join(uploadsDir, safeSourcePath);
+                
+                if (!fullSourcePath.startsWith(uploadsDir) || !fs.existsSync(fullSourcePath)) {
+                    results.push({ file: filePath, success: false, error: 'File not found' });
+                    errorCount++;
+                    continue;
+                }
+                
+                const fileName = path.basename(fullSourcePath);
+                let finalDestPath = path.join(fullDestinationPath, fileName);
+                
+                // Handle name conflicts
+                if (fs.existsSync(finalDestPath)) {
+                    const timestamp = Date.now();
+                    const ext = path.extname(fileName);
+                    const baseName = path.basename(fileName, ext);
+                    finalDestPath = path.join(fullDestinationPath, `${baseName}_${timestamp}${ext}`);
+                }
+                
+                fs.moveSync(fullSourcePath, finalDestPath);
+                results.push({ 
+                    file: filePath, 
+                    success: true, 
+                    newPath: path.relative(uploadsDir, finalDestPath).replace(/\\/g, '/') 
+                });
+                successCount++;
+                
+            } catch (error) {
+                results.push({ file: filePath, success: false, error: error.message });
+                errorCount++;
+            }
+        }
+        
+        res.json({ 
+            message: `Moved ${successCount} files successfully, ${errorCount} failed`,
+            results,
+            successCount,
+            errorCount
+        });
+        
+    } catch (error) {
+        res.status(500).json({ error: 'Failed to move files: ' + error.message });
+    }
+});
+
 // Start server
 const server = app.listen(PORT, () => {
-    console.log(`Slipstream server running on port ${PORT}`);
-    console.log('Authentication required for access');
+    // Server startup message is handled by start script
     
     // Start Cloudflare tunnel if token is provided
     if (process.env.CLOUDFLARE_TUNNEL_TOKEN) {
         console.log('Starting Cloudflare tunnel...');
-        const tunnelProcess = spawn('cloudflared', [
-            'tunnel',
-            '--url', `http://localhost:${PORT}`,
-            'run',
-            '--token', process.env.CLOUDFLARE_TUNNEL_TOKEN
-        ], {
-            stdio: 'pipe'
-        });
         
-        tunnelProcess.stdout.on('data', (data) => {
-            console.log(`Tunnel: ${data}`);
-        });
+        // Function to try starting cloudflared
+        function tryStartTunnel(cloudflaredPath) {
+            const tunnelProcess = spawn(cloudflaredPath, [
+                'tunnel',
+                '--url', `http://localhost:${PORT}`,
+                'run',
+                '--token', process.env.CLOUDFLARE_TUNNEL_TOKEN
+            ], {
+                stdio: 'pipe'
+            });
+            
+            tunnelProcess.stdout.on('data', (data) => {
+                console.log(`Tunnel: ${data}`);
+            });
+            
+            tunnelProcess.stderr.on('data', (data) => {
+                console.log(`Tunnel: ${data}`);
+            });
+            
+            tunnelProcess.on('close', (code) => {
+                console.log(`Cloudflare tunnel exited with code ${code}`);
+            });
+            
+            tunnelProcess.on('error', (error) => {
+                if (error.code === 'EACCES') {
+                    console.log('Tunnel error: cloudflared binary is not executable');
+                    console.log('Try running: chmod +x ' + cloudflaredPath);
+                } else if (error.code === 'ENOENT') {
+                    console.log('Tunnel error: cloudflared binary not found');
+                } else {
+                    console.log(`Tunnel error: ${error.message}`);
+                }
+            });
+            
+            // Graceful shutdown
+            process.on('SIGTERM', () => {
+                console.log('Stopping Cloudflare tunnel...');
+                tunnelProcess.kill('SIGTERM');
+                server.close();
+            });
+            
+            process.on('SIGINT', () => {
+                console.log('Stopping Cloudflare tunnel...');
+                tunnelProcess.kill('SIGTERM');
+                server.close();
+                process.exit(0);
+            });
+            
+            return true;
+        }
         
-        tunnelProcess.stderr.on('data', (data) => {
-            console.log(`Tunnel: ${data}`);
-        });
-        
-        tunnelProcess.on('close', (code) => {
-            console.log(`Cloudflare tunnel exited with code ${code}`);
-        });
-        
-        // Graceful shutdown
-        process.on('SIGTERM', () => {
-            console.log('Stopping Cloudflare tunnel...');
-            tunnelProcess.kill('SIGTERM');
-            server.close();
-        });
-        
-        process.on('SIGINT', () => {
-            console.log('Stopping Cloudflare tunnel...');
-            tunnelProcess.kill('SIGTERM');
-            server.close();
-            process.exit(0);
-        });
+        // First, check if cloudflared exists in project directory
+        const localCloudflared = process.platform === 'win32' ? './cloudflared.exe' : './cloudflared';
+        if (fs.existsSync(localCloudflared)) {
+            console.log('Found cloudflared in project directory');
+            
+            // On Linux/macOS, ensure the binary is executable
+            if (process.platform !== 'win32') {
+                try {
+                    const stats = fs.statSync(localCloudflared);
+                    if (!(stats.mode & parseInt('100', 8))) {
+                        console.log('Making cloudflared executable...');
+                        fs.chmodSync(localCloudflared, stats.mode | parseInt('755', 8));
+                    }
+                } catch (error) {
+                    console.log(`WARNING: Could not set executable permissions on ${localCloudflared}: ${error.message}`);
+                    console.log('         Try running: chmod +x ${localCloudflared}');
+                    console.log('         Continuing without tunnel...');
+                    return;
+                }
+            }
+            
+            tryStartTunnel(localCloudflared);
+        } else {
+            // Check if cloudflared is in PATH
+            const checkCmd = process.platform === 'win32' ? 'where' : 'which';
+            const checkArg = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared';
+            
+            const checkCloudflared = spawn(checkCmd, [checkArg], {
+                stdio: 'pipe'
+            });
+            
+            checkCloudflared.on('close', (code) => {
+                if (code === 0) {
+                    console.log('Found cloudflared in PATH');
+                    tryStartTunnel('cloudflared');
+                } else {
+                    console.log('WARNING: cloudflared not detected in PATH or project folder - tunnel cannot start');
+                    console.log('         Download from: https://github.com/cloudflare/cloudflared/releases and rename to cloudflared');
+                    if (process.platform === 'win32') {
+                        console.log('         Add to PATH or place cloudflared.exe in project directory');
+                    } else {
+                        console.log('         Add to PATH or place cloudflared binary in project directory');
+                    }
+                    console.log('         Continuing without tunnel...');
+                }
+            });
+            
+            checkCloudflared.on('error', (error) => {
+                console.log('WARNING: cloudflared not detected in PATH or project folder - tunnel cannot start');
+                console.log('         Download from: https://github.com/cloudflare/cloudflared/releases');
+                if (process.platform === 'win32') {
+                    console.log('         Add to PATH or place cloudflared.exe in project directory');
+                } else {
+                    console.log('         Add to PATH or place cloudflared binary in project directory');
+                }
+                console.log('         Continuing without tunnel...');
+            });
+        }
+    } else if (process.env.CLOUDFLARE_TUNNEL_TOKEN === '') {
+        console.log('Cloudflare tunnel token is empty - skipping tunnel setup');
+    } else {
+        console.log('No Cloudflare tunnel token provided - running without tunnel');
     }
 });
 

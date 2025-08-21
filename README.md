@@ -1,18 +1,26 @@
-# Slipstream - File Transfer / Data Exfiltrator
+# slipstream - File Transfer & Data Exfiltrator
 
 A web application for data exfiltration in secure internet enabled environments.
 
 ## ✨ Features
 
-- **🌐 Cloudflare Tunnel**: Optional integration for secure remote access
+- **🌐 Cloudflare Tunnel**: Optional integration for secure remote access that may bypass web proxies
 - **🐳 Docker Ready**: Single container deployment with cloudflared included
 - **🗂️ File Management**: Upload, download, move, organize files and folders
 - **📋 Clipboard Support**: Paste text and images directly from clipboard
+- **🔍 Search & Sort**: Search files by name, sort by name/date/size/type
+- **📦 Bulk Operations**: Download multiple files as ZIP, bulk move and delete
+- **🎨 Dark/Light Theme**: Toggle between themes with persistent preference
 
-## 🚀 Local Install and Setup
+## 🖥️ Preview
+
+![alt text](preview.png)
+
+## 🚀 Local Install and Setup (Windows/Linux/MacOS)
 
 ### Native Node.js
-
+Host slipstream locally and  have it only accessible via your local network or add a Cloudflared key to serve it remotely.
+- **Requires Node.js**: Version 14 or higher
 ```bash
 # Clone the repository
 git clone https://github.com/MrTurvey/slipstream.git
@@ -21,24 +29,28 @@ cd slipstream
 # Install dependencies
 npm install
 
-# Configure environment (edit .env file)
-# Set AUTH_PASS=your_secure_password
+#Configure environment (edit .env file)
+Set AUTH_PASS=secure_password
+Set SESSION_SECRET=secure_string
+DISABLE_AUTH=true #when using something better than Basic Auth e.g cloudflare access 
+CLOUDFLARE_TUNNEL_TOKEN= #see below section on how to get a key
 
-# Linux/macOS
+# Linux/macOS start script
 chmod +x start.sh
 ./start.sh
 
-# Windows
+# Windows start script
 start.bat
 ```
-### 🛠️ Configuration
+### 🛠️ Detailed Configuration
 
 #### Environment Variables (.env file)
 
 ```bash
 # Security Configuration
-AUTH_USER=admin                    # Username (default: admin)
+AUTH_USER=admin                   # Username (default: admin)
 AUTH_PASS=changeme123             # Password (CHANGE REQUIRED)
+DISABLE_AUTH=false                # Set to 'true' to disable basic auth if you're using something better
 SESSION_SECRET=generate_random    # Session encryption key
 
 # File Upload Configuration  
@@ -46,26 +58,27 @@ MAX_FILE_SIZE=104857600           # Max file size in bytes (100MB)
 
 # Server Configuration
 PORT=3000                         # Server port
-NODE_ENV=production              # Environment mode
+NODE_ENV=production               # Environment mode
 
 # Cloudflare Tunnel (optional)
-CLOUDFLARE_TUNNEL_TOKEN=          # Your Cloudflare tunnel token
+CLOUDFLARE_TUNNEL_TOKEN=          # Your Cloudflare tunnel token, see below section on how to get a key
 
 # HTTPS Configuration (optional)
 HTTPS=false                       # Enable HTTPS
-SSL_KEY=                         # Path to SSL private key
-SSL_CERT=                        # Path to SSL certificate
+SSL_KEY=                          # Path to SSL private key
+SSL_CERT=                         # Path to SSL certificate
 ```
 
 **Important**: Docker environment variables take precedence over .env file values.
 
 ## 🚀 Docker Install and Setup
-
+Host slipstream via Docker and have it accessible via your Docker network or add a Cloudflared key to serve it remotely.
+- **Requires Docker**: for building and hosting
 
 ### Option 1: Docker - No Cloudflared
 
 ```bash
-# Clone and build
+# Clone
 git clone https://github.com/MrTurvey/slipstream.git
 cd slipstream
 
@@ -95,35 +108,73 @@ docker run -d \
   --name slipstream \
   slipstream
 ```
+#### Example with more variables from the .env file:
+```
+  docker run -d \
+    -p 3000:3000 \
+    -e AUTH_USER=myuser \
+    -e AUTH_PASS=secure_password \
+    -e DISABLE_AUTH=false \
+    -e SESSION_SECRET=random_secret \
+    -e MAX_FILE_SIZE=209715200 \
+    -e CLOUDFLARE_TUNNEL_TOKEN=your_token \
+    -v $(pwd)/uploads:/app/uploads \
+    --name slipstream \
+    slipstream
+```
 
 ## 🌐 Cloudflare Tunnel Setup
+A cloudflared binary is required to be downloaded and renamed to cloudflared.exe or cloudflared, platform dependant.
 
-1. **Setup cloudflared Account**:
+Binaries are included in the repo, but they may be outdated.
+
+You will also need a Cloudflare account and to setup Cloudflared (This is free)
+
+### Cloudflared Tunnel Dashboard Setup
+
+1. **Setup Cloudflare Account & Team**:
    - Go to https://one.dash.cloudflare.com and setup a team name
-   - Networks > Tunnels > Create a Tunnel
-   - Select Cloudflared
-   - Enter a tunnel name, click next, note Cloudflared token "eyJhIjo...."
-   - Set public hostname (reqires a domain to be active in your Cloudflare account)
-      - Service Type = HTTP
-      - URL = Docker IP:3000
+   - Navigate to **Networks > Tunnels > Create a Tunnel**
+   - Select **Cloudflared**
+   - Enter a tunnel name (e.g slipstream), click **Save tunnel**
 
-2. **Add token to .env file or use as part of the docker commands**:
+2. **Get Tunnel Token**:
+   - Copy the tunnel token (starts with "eyJhIjo....")
+   - **DO NOT run the installation command** - Slipstream handles this automatically
 
-5. **Start application** - tunnel will start automatically
-6. **Browse** to your domain as configured in Cloudflare 
+3. **Configure Public Hostname**:
+   - Set public hostname (requires a domain active in your Cloudflare account)
+   - **Service Type**: HTTP
+   - **URL**: localhost:3000 (or your configured PORT)
+   - Save the tunnel configuration
 
-## 📊 Misc Docker Management
+6. **Access Methods**:
+   - **Local**: http://localhost:3000 
+   - **Via Cloudflared Tunnel**: https://example.com (as configured in Cloudflare)
+   - **Via Cloudflared Team URL**  <team_name>.cloudflareaccess.com (requires CF app launcher setup)
 
-```bash
-# Build image
-docker build -t slipstream .
 
-# View logs
-docker logs slipstream
 
-# Stop container
-docker stop slipstream
-```
+### How It Works
+
+- When `CLOUDFLARE_TUNNEL_TOKEN` is set in .env, the start scripts Cloudflared automatically:
+  1. Check if `cloudflared` is installed and accessible
+  2. Start the tunnel in background pointing to your local server
+  3. Continue starting the main application
+- **No manual tunnel management needed** - it's fully integrated 
+
+### Up to date binaries
+
+   ```bash
+   # Windows - Download cloudflared-windows-amd64.exe from:
+    https://github.com/cloudflare/cloudflared/releases
+    Rename cloudflared.exe and add to your PATH or add to the project directory
+   
+   # Linux/macOS -  Download cloudflared-linux-386 from:
+    https://github.com/cloudflare/cloudflared/releases
+    Rename cloudflared and add to your PATH or add to the project directory
+    Make sure to make it executable: chmod +x cloudflared
+   ```
 
 ## 🚨 Troubleshooting
 
@@ -131,8 +182,9 @@ docker stop slipstream
 
 1. **"AUTH_PASS not set"**: Edit .env file and set AUTH_PASS to a secure password
 2. **"Session secret required"**: Set SESSION_SECRET in .env to a random string
-3. **Upload fails**: Check file size restrictions in .env
+3. **Upload fails**: Check file size restrictions in .env (MAX_FILE_SIZE)
 4. **Permission denied**: Ensure upload directory has correct permissions
+5. **Paste not working**: Check browser clipboard permissions
 
 ### Logs
 ```bash
@@ -145,8 +197,12 @@ docker logs slipstream
 
 ## 🔗 Access
 
-After starting:
+With Cloudflared
 - **Local**: http://localhost:3000
-- **With Tunnel**: Access via your Cloudflare tunnel URL
-- **Username**: admin (or your AUTH_USER value)
-- **Password**: Your AUTH_PASS value
+- **Via Cloudflared Tunnel**: https://example.com (as configured in Cloudflare)
+- **Via Cloudflared Team URL**  <team_name>.cloudflareaccess.com (requires CF app launcher setup)
+
+Without Cloudflared
+- **Local**: http://localhost:3000
+- **Local Network** http://Local_IP:3000
+
