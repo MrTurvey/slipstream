@@ -31,7 +31,9 @@ fs.ensureDirSync(binDir);
 // Security middleware (CSP disabled for flexibility in security testing environments)
 app.use(helmet({
     contentSecurityPolicy: false,
-    crossOriginEmbedderPolicy: false
+    crossOriginEmbedderPolicy: false,
+    crossOriginOpenerPolicy: false,
+    originAgentCluster: false
 }));
 
 // Rate limiting removed for better performance
@@ -61,11 +63,17 @@ if (!DISABLE_AUTH) {
     // Authentication disabled - will show detailed warning in server startup
 }
 
-// Disable caching on all responses
+// Disable caching on all responses and add Cloudflare compatibility headers
 app.use((req, res, next) => {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
+    
+    // Cloudflare compatibility headers
+    res.set('Access-Control-Allow-Origin', '*');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+    
     next();
 });
 

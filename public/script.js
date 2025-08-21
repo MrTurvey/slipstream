@@ -359,6 +359,13 @@ class ModernSlipstream {
         const newFolderName = document.getElementById('newFolderName');
         const refreshButton = document.getElementById('refreshButton');
 
+        // Defensive check for elements that might not exist due to proxying issues
+        if (!createFolderBtn || !newFolderName || !refreshButton) {
+            console.warn('Folder management elements not found, retrying in 1 second...');
+            setTimeout(() => this.setupFolderManagement(), 1000);
+            return;
+        }
+
         createFolderBtn.addEventListener('click', async () => {
             const folderName = newFolderName.value.trim();
             if (!folderName) {

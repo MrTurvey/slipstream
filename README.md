@@ -185,6 +185,7 @@ You will also need a Cloudflare account and to setup Cloudflared (This is free)
 3. **Upload fails**: Check file size restrictions in .env (MAX_FILE_SIZE)
 4. **Permission denied**: Ensure upload directory has correct permissions
 5. **Paste not working**: Check browser clipboard permissions
+6. **App not loading fully via cloudflare URL**: Go to your CF domain settings and disable/lower caching rules 
 
 ### Logs
 ```bash
