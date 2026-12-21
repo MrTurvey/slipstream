@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>slipstream</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232f7cf6' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M13 2 3 14h9l-1 8 10-12h-9l1-8z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/" title="Home">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    <span>slipstream</span>
+  </a>
+  <div class="top-actions">
+    <button class="btn ghost" id="btnHelp" title="Use from the command line">Command line</button>
+    <button class="btn ghost" id="btnLogout" title="Sign out" hidden>Sign out</button>
+  </div>
+</header>
+
+<main>
+  <div class="toolbar">
+    <nav class="crumbs" id="crumbs" aria-label="Folder"></nav>
+    <div class="toolbar-actions">
+      <button class="btn" id="btnNewFolder">New folder</button>
+      <button class="btn" id="btnPaste">Paste text</button>
+      <button class="btn" id="btnUploadFolder">Upload folder</button>
+      <button class="btn primary" id="btnUpload">Upload files</button>
+      <input type="file" id="pickFiles" multiple hidden>
+      <input type="file" id="pickFolder" webkitdirectory hidden>
+    </div>
+  </div>
+
+  <div class="selbar" id="selbar" hidden>
+    <span id="selCount"></span>
+    <div class="selbar-actions">
+      <button class="btn" id="selDownload">Download</button>
+      <button class="btn" id="selMove">Move to…</button>
+      <button class="btn danger" id="selDelete">Delete</button>
+      <button class="btn ghost" id="selClear">Clear</button>
+    </div>
+  </div>
+
+  <div class="listing">
+    <table id="table">
+      <thead>
+        <tr>
+          <th class="c-check"><input type="checkbox" id="checkAll" aria-label="Select all"></th>
+          <th class="c-name"><button data-sort="name">Name</button></th>
+          <th class="c-size"><button data-sort="size">Size</button></th>
+          <th class="c-date"><button data-sort="mtime">Modified</button></th>
+          <th class="c-act"></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty" id="empty" hidden>
+      <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <p><strong>This folder is empty.</strong></p>
+      <p>Drop files or folders anywhere on this page, or paste with Ctrl+V.</p>
+    </div>
+    <div class="empty" id="loadError" hidden></div>
+  </div>
+  <p class="hint">Drop files or folders anywhere to upload here · Ctrl+V pastes text or screenshots · drag items onto a folder to move them</p>
+</main>
+
+<div class="drop-overlay" id="dropOverlay" hidden><div>Drop to upload to <strong id="dropTarget">/</strong></div></div>
+
+<section class="uploads" id="uploads" hidden>
+  <header>
+    <span id="uploadsTitle">Uploading</span>
+    <button class="icon" id="uploadsClose" title="Hide">✕</button>
+  </header>
+  <ul id="uploadList"></ul>
+</section>
+
+<div class="toasts" id="toasts"></div>
+
+<dialog id="dlgPrompt">
+  <form method="dialog">
+    <h3 id="promptTitle"></h3>
+    <input id="promptInput" autocomplete="off" spellcheck="false">
+    <menu><button class="btn primary" value="ok" id="promptOk">OK</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgConfirm">
+  <form method="dialog">
+    <h3 id="confirmTitle"></h3>
+    <p id="confirmText"></p>
+    <menu><button class="btn danger" value="ok" id="confirmOk">Delete</button><button class="btn ghost" value="cancel">Cancel</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgPaste" class="wide">
+  <form method="dialog">
+    <h3>Paste text</h3>
+    <textarea id="pasteText" rows="12" spellcheck="false" placeholder="Paste or type here"></textarea>
+    <label class="field">Save as <input id="pasteName" autocomplete="off" spellcheck="false"></label>
+    <menu><button class="btn primary" value="ok">Save</button><button class="btn ghost" value="cancel">Cancel</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgMove">
+  <form method="dialog">
+    <h3 id="moveTitle">Move to</h3>
+    <input id="moveFilter" placeholder="Filter folders" autocomplete="off">
+    <ul class="folder-list" id="moveList"></ul>
+    <menu><button class="btn primary" value="ok" id="moveOk" disabled>Move here</button><button class="btn ghost" value="cancel">Cancel</button></menu>
+  </form>
+</dialog>
+
+<dialog id="dlgPreview" class="preview">
+  <div class="preview-head">
+    <strong id="previewName"></strong>
+    <div>
+      <a class="btn" id="previewDownload">Download</a>
+      <button class="btn ghost" id="previewClose">Close</button>
+    </div>
+  </div>
+  <div class="preview-body" id="previewBody"></div>
+</dialog>
+
+<dialog id="dlgHelp" class="wide">
+  <form method="dialog">
+    <h3>Use from the command line</h3>
+    <p>Handy on machines without a browser. <code>curl</code> comes with Windows 10+, macOS and most Linux.</p>
+    <pre id="helpText"></pre>
+    <p class="muted" id="helpNote"></p>
+    <menu><button class="btn primary" value="ok">Done</button></menu>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

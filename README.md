@@ -1,209 +1,118 @@
-# slipstream - File Transfer & Data Exfiltrator
+# slipstream
 
-A web application for data exfiltration in secure internet enabled environments.
+Share a folder through your web browser. Anyone with the password can upload, download, paste text or screenshots, and organise folders, on your local network or, with one flag, from anywhere over a public HTTPS link.
 
-## ✨ Features
+slipstream is a single program with nothing else to install. It runs on Windows, macOS, Linux and FreeBSD.
 
-- **🌐 Cloudflare Tunnel**: Optional integration for secure remote access that may bypass web proxies
-- **🐳 Docker Ready**: Single container deployment with cloudflared included
-- **🗂️ File Management**: Upload, download, move, organize files and folders
-- **📋 Clipboard Support**: Paste text and images directly from clipboard
-- **🔍 Search & Sort**: Search files by name, sort by name/date/size/type
-- **📦 Bulk Operations**: Download multiple files as ZIP, bulk move and delete
-- **🎨 Dark/Light Theme**: Toggle between themes with persistent preference
+![slipstream](docs/screenshot.png)
 
-## 🖥️ Preview
+## Install
 
-![alt text](preview.png)
+**Windows** (PowerShell):
 
-## 🚀 Local Install and Setup (Windows/Linux/MacOS)
-
-### Native Node.js
-Host slipstream locally and  have it only accessible via your local network or add a Cloudflared key to serve it remotely.
-- **Requires Node.js**: Version 14 or higher
-```bash
-# Clone the repository
-git clone https://github.com/MrTurvey/slipstream.git
-cd slipstream
-
-# Install dependencies
-npm install
-
-#Configure environment (edit .env file)
-Set AUTH_PASS=secure_password
-Set SESSION_SECRET=secure_string
-DISABLE_AUTH=true #when using something better than Basic Auth e.g cloudflare access 
-CLOUDFLARE_TUNNEL_TOKEN= #see below section on how to get a key
-
-# Linux/macOS start script
-chmod +x start.sh
-./start.sh
-
-# Windows start script
-start.bat
-```
-### 🛠️ Detailed Configuration
-
-#### Environment Variables (.env file)
-
-```bash
-# Security Configuration
-AUTH_USER=admin                   # Username (default: admin)
-AUTH_PASS=changeme123             # Password (CHANGE REQUIRED)
-DISABLE_AUTH=false                # Set to 'true' to disable basic auth if you're using something better
-SESSION_SECRET=generate_random    # Session encryption key
-
-# File Upload Configuration  
-MAX_FILE_SIZE=104857600           # Max file size in bytes (100MB)
-
-# Server Configuration
-PORT=3000                         # Server port
-NODE_ENV=production               # Environment mode
-
-# Cloudflare Tunnel (optional)
-CLOUDFLARE_TUNNEL_TOKEN=          # Your Cloudflare tunnel token, see below section on how to get a key
-
-# HTTPS Configuration (optional)
-HTTPS=false                       # Enable HTTPS
-SSL_KEY=                          # Path to SSL private key
-SSL_CERT=                         # Path to SSL certificate
+```powershell
+irm https://raw.githubusercontent.com/MrTurvey/slipstream/master/install.ps1 | iex
 ```
 
-**Important**: Docker environment variables take precedence over .env file values.
+**macOS / Linux**:
 
-## 🚀 Docker Install and Setup
-Host slipstream via Docker and have it accessible via your Docker network or add a Cloudflared key to serve it remotely.
-- **Requires Docker**: for building and hosting
-
-### Option 1: Docker - No Cloudflared
-
-```bash
-# Clone
-git clone https://github.com/MrTurvey/slipstream.git
-cd slipstream
-
-# Build container
-docker build -t slipstream .
-
-# Run with environment variables
-docker run -d \
-  -p 3000:3000 \
-  -e AUTH_PASS=your_secure_password \
-  -e SESSION_SECRET=your_random_secret \
-  -v $(pwd)/uploads:/app/uploads \
-  --name slipstream \
-  slipstream
+```sh
+curl -fsSL https://raw.githubusercontent.com/MrTurvey/slipstream/master/install.sh | sh
 ```
 
-### Option 2: Docker with Cloudflared
+Or download the file for your system from [Releases](https://github.com/MrTurvey/slipstream/releases) and run it.
 
-```bash
-# Run with Cloudflare Tunnel token
-docker run -d \
-  -p 3000:3000 \
-  -e AUTH_PASS=your_secure_password \
-  -e SESSION_SECRET=your_random_secret \
-  -e CLOUDFLARE_TUNNEL_TOKEN=your_tunnel_token \
-  -v $(pwd)/uploads:/app/uploads \
-  --name slipstream \
-  slipstream
-```
-#### Example with more variables from the .env file:
-```
-  docker run -d \
-    -p 3000:3000 \
-    -e AUTH_USER=myuser \
-    -e AUTH_PASS=secure_password \
-    -e DISABLE_AUTH=false \
-    -e SESSION_SECRET=random_secret \
-    -e MAX_FILE_SIZE=209715200 \
-    -e CLOUDFLARE_TUNNEL_TOKEN=your_token \
-    -v $(pwd)/uploads:/app/uploads \
-    --name slipstream \
-    slipstream
+## Quick start
+
+```sh
+slipstream                  # share ./slipstream-files on your network
+slipstream --tunnel         # same, plus a public https:// link
+slipstream ~/Downloads      # share a different folder
 ```
 
-## 🌐 Cloudflare Tunnel Setup
-A cloudflared binary is required to be downloaded and renamed to cloudflared.exe or cloudflared, platform dependant.
+slipstream prints where to find the share, along with a password and a QR code:
 
-Binaries are included in the repo, but they may be outdated.
-
-You will also need a Cloudflare account and to setup Cloudflared (This is free)
-
-### Cloudflared Tunnel Dashboard Setup
-
-1. **Setup Cloudflare Account & Team**:
-   - Go to https://one.dash.cloudflare.com and setup a team name
-   - Navigate to **Networks > Tunnels > Create a Tunnel**
-   - Select **Cloudflared**
-   - Enter a tunnel name (e.g slipstream), click **Save tunnel**
-
-2. **Get Tunnel Token**:
-   - Copy the tunnel token (starts with "eyJhIjo....")
-   - **DO NOT run the installation command** - Slipstream handles this automatically
-
-3. **Configure Public Hostname**:
-   - Set public hostname (requires a domain active in your Cloudflare account)
-   - **Service Type**: HTTP
-   - **URL**: localhost:3000 (or your configured PORT)
-   - Save the tunnel configuration
-
-6. **Access Methods**:
-   - **Local**: http://localhost:3000 
-   - **Via Cloudflared Tunnel**: https://example.com (as configured in Cloudflare)
-   - **Via Cloudflared Team URL**  <team_name>.cloudflareaccess.com (requires CF app launcher setup)
-
-
-
-### How It Works
-
-- When `CLOUDFLARE_TUNNEL_TOKEN` is set in .env, the start scripts Cloudflared automatically:
-  1. Check if `cloudflared` is installed and accessible
-  2. Start the tunnel in background pointing to your local server
-  3. Continue starting the main application
-- **No manual tunnel management needed** - it's fully integrated 
-
-### Up to date binaries
-
-   ```bash
-   # Windows - Download cloudflared-windows-amd64.exe from:
-    https://github.com/cloudflare/cloudflared/releases
-    Rename cloudflared.exe and add to your PATH or add to the project directory
-   
-   # Linux/macOS -  Download cloudflared-linux-386 from:
-    https://github.com/cloudflare/cloudflared/releases
-    Rename cloudflared and add to your PATH or add to the project directory
-    Make sure to make it executable: chmod +x cloudflared
-   ```
-
-## 🚨 Troubleshooting
-
-### Common Issues
-
-1. **"AUTH_PASS not set"**: Edit .env file and set AUTH_PASS to a secure password
-2. **"Session secret required"**: Set SESSION_SECRET in .env to a random string
-3. **Upload fails**: Check file size restrictions in .env (MAX_FILE_SIZE)
-4. **Permission denied**: Ensure upload directory has correct permissions
-5. **Paste not working**: Check browser clipboard permissions
-6. **App not loading fully via cloudflare URL**: Go to your CF domain settings and disable/lower caching rules 
-
-### Logs
-```bash
-# Native deployment
-./start.sh    # Logs shown in terminal
-
-# Docker deployment  
-docker logs slipstream
+```
+  Folder      /home/me/slipstream-files
+  Local       http://localhost:3000
+  Network     http://192.168.1.20:3000
+  Public      https://lock-atlas-moore-talking.trycloudflare.com
+  Password    k7qm-29xd-p3tf
+  Login link  https://lock-atlas-moore-talking.trycloudflare.com/?key=k7qm-29xd-p3tf
 ```
 
-## 🔗 Access
+Send someone the login link, or let them scan the QR code. Press **Ctrl+C** to stop sharing; the links stop working straight away.
 
-With Cloudflared
-- **Local**: http://localhost:3000
-- **Via Cloudflared Tunnel**: https://example.com (as configured in Cloudflare)
-- **Via Cloudflared Team URL**  <team_name>.cloudflareaccess.com (requires CF app launcher setup)
+## What you can do
 
-Without Cloudflared
-- **Local**: http://localhost:3000
-- **Local Network** http://Local_IP:3000
+**In the browser**
 
+- **Upload:** drop files or whole folders onto the page. Big uploads survive a dropped connection.
+- **Paste:** press Ctrl+V. Text becomes a file you can name; a screenshot is saved as an image.
+- **Organise:** create, rename, move and delete files and folders. To move something, drag it onto a folder.
+- **Download:** download single files, or a whole folder or a selection as a zip.
+- **Preview:** click a file to see an image, video, audio, PDF or text file.
+
+**From the command line**, with `curl`, which comes with Windows 10+, macOS and Linux. The page's **Command line** button shows these with your address filled in.
+
+```sh
+curl -u :PASSWORD -T report.pdf https://ADDRESS/f/          # upload
+curl -u :PASSWORD -T report.pdf https://ADDRESS/f/folder/   # upload into a folder
+curl -u :PASSWORD -OJ https://ADDRESS/f/report.pdf          # download a file
+curl -u :PASSWORD -o all.zip https://ADDRESS/f/             # download everything as a zip
+```
+
+## Public links
+
+Without `--tunnel`, only devices on your network can connect. To share with anyone, anywhere, choose a tunnel:
+
+| Command | What you get | Needs |
+|---|---|---|
+| `--tunnel` | A random `*.trycloudflare.com` link from Cloudflare | Nothing: slipstream downloads Cloudflare's `cloudflared` tool on first use. No account. |
+| `--tunnel --allow you@example.com` | The same, but visitors must also confirm an email address with a one-time code. `*@company.com` allows a whole domain. | Nothing |
+| `--tunnel ssh` | A link from [localhost.run](https://localhost.run). Useful if `cloudflared` can't be downloaded or is blocked. The free service may be slow and changes the address now and then; slipstream prints the new one. | `ssh`, built into Windows 10+, macOS and Linux |
+| `--tunnel tailscale` | A permanent `*.ts.net` link | [Tailscale](https://tailscale.com/download) with [Funnel](https://tailscale.com/kb/1223/funnel) turned on |
+
+Cloudflare rejects any single upload over 100 MB. The web page is fine because it uploads in 8 MB pieces, but a large `curl -T` through `--tunnel` will fail. Use the page, or a different tunnel.
+
+## Options
+
+```
+-t, --tunnel [provider]  make the share reachable from the internet
+                         providers: cloudflare (default), ssh, tailscale
+    --allow emails       Cloudflare only: require an email PIN, e.g. a@x.com,*@corp.com
+-p, --port n             port to listen on (default 3000, next free port if busy)
+    --bind addr          address to listen on (default 0.0.0.0; 127.0.0.1 = this machine only)
+    --password text      use this password instead of a random one
+                         (or set SLIPSTREAM_PASSWORD)
+    --no-auth            no password at all (only on networks you trust)
+    --max-size size      largest file accepted, e.g. 500MB or 4GB (default unlimited)
+-v, --verbose            log every request and the tunnel's output
+    --version            print the version
+```
+
+## Security
+
+- Every run makes a new random password unless you set one. Repeated wrong guesses are slowed down.
+- Only the shared folder can be reached. Paths with `..` and links that point outside it are blocked.
+- Other websites can't use your browser to upload or delete files.
+- Uploaded web pages are shown as plain text or downloaded, never run.
+- Deleting is permanent. There is no recycle bin.
+
+## Troubleshooting
+
+- **Other devices can't open the page.** Allow slipstream through your firewall when asked, and check that both devices are on the same network. Otherwise use `--tunnel`.
+- **macOS says the app can't be opened.** Use the install script, or run `xattr -d com.apple.quarantine ./slipstream`.
+- **The Cloudflare tunnel doesn't start.** An old `~/.cloudflared/config.yml` can get in the way. Rename it, or use `--tunnel ssh`.
+- **Antivirus flags the download.** This sometimes happens to unsigned programs. You can build slipstream yourself instead (below).
+
+## Building from source
+
+With Go 1.25 or newer:
+
+```sh
+go build .              # for this machine
+sh scripts/build.sh     # for every platform, into dist/
+```
+
+Pushing a tag such as `v2.0.0` builds every platform and publishes a GitHub release.
